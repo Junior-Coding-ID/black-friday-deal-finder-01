@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PriceProof — Black Friday deals, checked</title>
+<meta name="description" content="PriceProof lists 22 Black Friday deals that were actually checked: store, store link, sale price, usual price, check date and the evidence for each one.">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="site-header">
+  <div class="wrap">
+    <p class="wordmark">Price<span>Proof</span></p>
+    <p class="tagline">Every deal checked. Every price proven.</p>
+    <p class="checked-line" id="checked-line">All prices checked 24&ndash;27 Nov 2026 &middot; Dataset locked 27 Nov 2026 &middot; 22 verified deals &middot; 0 unverified</p>
+  </div>
+</header>
+
+<div class="filterbar">
+  <div class="wrap">
+    <label class="search-label" for="search">Search deals</label>
+    <input id="search" class="search" type="search" placeholder="Try &ldquo;OLED&rdquo;, &ldquo;AirPods&rdquo;, &ldquo;Dyson&rdquo;&hellip;" autocomplete="off">
+    <div class="chips" id="cat-chips" role="group" aria-label="Filter by category"></div>
+    <div class="selects">
+      <label>Store
+        <select id="store-filter"></select>
+      </label>
+      <label>Verdict
+        <select id="verdict-filter"></select>
+      </label>
+      <label>Sort
+        <select id="sort">
+          <option value="best">Best verdict first</option>
+          <option value="discount">Biggest discount</option>
+          <option value="low">Lowest price</option>
+          <option value="high">Highest price</option>
+        </select>
+      </label>
+    </div>
+    <p class="result-count" id="result-count" aria-live="polite">Showing 22 of 22 verified deals</p>
+  </div>
+</div>
+
+<main class="wrap">
+  <noscript><p class="empty">PriceProof needs JavaScript to list its deals &mdash; the data lives in local files on this page, nothing is fetched from the network.</p></noscript>
+  <section aria-label="Verified Black Friday deals">
+    <div id="deal-list"></div>
+  </section>
+
+  <section class="compare-section" aria-label="Same product, checked at two stores">
+    <h2>Same product, checked at two stores</h2>
+    <p class="section-intro">A deal at one store means more when another store matches it &mdash; or when it doesn&rsquo;t. These three products were priced at two or three stores on the same dates.</p>
+    <div id="compare-list" class="compare-list"></div>
+  </section>
+
+  <section class="method-section" aria-label="How we rate a deal">
+    <h2>How we rate a deal</h2>
+    <p class="section-intro">Five verdicts. A deal only earns one when the evidence backs it. Prices were checked 24&ndash;27 Nov 2026 against the store&rsquo;s own page or a named deal source, and the dataset was locked on 27 Nov 2026.</p>
+    <div id="verdict-legend"></div>
+    <p class="method-note">The &ldquo;usual&rdquo; price is the store&rsquo;s own was-price or list price &mdash; except the Switch 2 bundle, where it is the cost of the console and the game bought separately, because the bundle itself has no price cut. Prices change fast in Black Friday week: always check at checkout. Links go straight to the store.</p>
+  </section>
+</main>
+
+<footer class="site-footer">
+  <div class="wrap">
+    <p>PriceProof &mdash; 22 verified Black Friday deals, checked 24&ndash;27 Nov 2026, dataset locked 27 Nov 2026.</p>
+    <p>Prices change; check at checkout.</p>
+  </div>
+</footer>
+
+<script src="data.js"></script>
+<script src="views.js"></script>
+<script src="main.js"></script>
+</body>
+</html>
