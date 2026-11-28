@@ -1,58 +1,105 @@
-// PriceProof — entry main.ts (Node 22, standard library only).
-// Copies app/ and screenshots/ from this repository into the output
-// directory, then writes dossier.json with the kit's dossier builder.
-// Writes ONLY to MAKEFUN_OUTPUT_DIR || MAKEFUN_OUTPUT || "/output".
-
+// main.ts — PriceProof v2.3.1 submission builder (Node stdlib only).
+// Copies app/ and screenshots/ into the output directory and writes a
+// deterministic dossier.json via the unchanged kit file
+// vendor/makefun-frontend.ts. Running it twice produces byte-identical
+// output. Output goes only to MAKEFUN_OUTPUT_DIR || MAKEFUN_OUTPUT ||
+// "/output"; nothing is read from or written to the current directory.
 import { buildDossier } from "./vendor/makefun-frontend.ts";
 import {
-  cpSync,
+  copyFileSync,
   existsSync,
   mkdirSync,
   readdirSync,
+  readFileSync,
   rmSync,
+  statSync,
   writeFileSync,
 } from "node:fs";
-import { dirname, join, resolve } from "node:path";
+import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const outDir =
-  process.env.MAKEFUN_OUTPUT_DIR || process.env.MAKEFUN_OUTPUT || "/output";
-const repoDir = resolve(dirname(fileURLToPath(import.meta.url)));
+const ROOT = dirname(fileURLToPath(import.meta.url));
 
-// Empty the output directory's CONTENTS only — never the directory itself.
-function clearOutputContents(dir) {
-  mkdirSync(dir, { recursive: true });
-  for (const name of readdirSync(dir)) {
-    rmSync(join(dir, name), { recursive: true, force: true });
+function outputDir(): string {
+  const fromEnv = process.env.MAKEFUN_OUTPUT_DIR || process.env.MAKEFUN_OUTPUT;
+  return resolve(fromEnv && fromEnv.length > 0 ? fromEnv : "/output");
+}
+
+function emptyDir(dir: string): void {
+  // Clear the contents of the output directory, never the directory itself.
+  if (!existsSync(dir)) {
+    mkdirSync(dir, { recursive: true });
+    return;
+  }
+  for (const entry of readdirSync(dir)) {
+    rmSync(join(dir, entry), { recursive: true, force: true });
   }
 }
 
-clearOutputContents(outDir);
-cpSync(join(repoDir, "app"), join(outDir, "app"), { recursive: true });
-const shotsDir = join(repoDir, "screenshots");
-if (existsSync(shotsDir)) {
-  cpSync(shotsDir, join(outDir, "screenshots"), { recursive: true });
+function copyTree(src: string, dest: string): void {
+  mkdirSync(dest, { recursive: true });
+  const entries = readdirSync(src, { withFileTypes: true }).sort((a, b) =>
+    a.name < b.name ? -1 : a.name > b.name ? 1 : 0
+  );
+  for (const entry of entries) {
+    const from = join(src, entry.name);
+    const to = join(dest, entry.name);
+    if (entry.isDirectory()) copyTree(from, to);
+    else if (entry.isFile()) copyFileSync(from, to);
+  }
 }
-writeFileSync(
-  join(outDir, "dossier.json"),
-  buildDossier(outDir, {
+
+function readJson(path: string): unknown {
+  return JSON.parse(readFileSync(path, "utf8"));
+}
+
+// Verify the screenshot manifest names exactly the files on disk, then
+// build the submission: copy app/ + screenshots/, write dossier.json.
+function main(): void {
+  const out = outputDir();
+  const shots = readJson(join(ROOT, "shots.json")) as {
+    screenshots: { file: string }[];
+  };
+  const shotDir = join(ROOT, "screenshots");
+  for (const shot of shots.screenshots) {
+    const p = join(shotDir, shot.file);
+    if (!existsSync(p) || !statSync(p).isFile()) {
+      throw new Error(`main.ts: missing screenshot listed in shots.json: ${shot.file}`);
+    }
+    if (statSync(p).size > 262144) {
+      throw new Error(`main.ts: screenshot over the 256 KiB cap: ${shot.file}`);
+    }
+  }
+  emptyDir(out);
+  copyTree(join(ROOT, "app"), join(out, "app"));
+  copyTree(shotDir, join(out, "screenshots"));
+  const dossier = buildDossier(out, {
     text_max_bytes: 163840,
-    screenshots: { max: 4, max_bytes: 262144 },
+    screenshots: { max: 3, max_bytes: 262144 },
     app_max_files: 993,
     app_max_bytes: 16777216,
-    app_path_max_bytes: 1000,
-  }),
-);
-console.log("PriceProof: app/ + screenshots/ copied to " + outDir);
-console.log("PriceProof: dossier.json written");
-
-// Self-check: report how many files actually landed in app/, so a silent
-// empty copy is visible in the log instead of passing quietly.
-function countFiles(dir) {
-  let n = 0;
-  for (const entry of readdirSync(dir, { withFileTypes: true })) {
-    n += entry.isDirectory() ? countFiles(join(dir, entry.name)) : 1;
+  });
+  writeFileSync(join(out, "dossier.json"), dossier);
+  // Round-trip check: the dossier we just wrote must parse back with the
+  // expected shape (schema v1, cover 0, 3 images, app text naming
+  // index.html), so a truncated or corrupt write fails loudly here.
+  const roundTrip = JSON.parse(readFileSync(join(out, "dossier.json"), "utf8")) as {
+    schema?: string;
+    cover?: number;
+    images?: { name: string }[];
+    text?: string;
+  };
+  if (
+    roundTrip.schema !== "makefun/dossier/v1" ||
+    roundTrip.cover !== 0 ||
+    (roundTrip.images || []).length !== 3 ||
+    !(roundTrip.text || "").includes("app/index.html")
+  ) {
+    throw new Error("main.ts: dossier.json round-trip check failed");
   }
-  return n;
+  const appBytes = readdirSync(join(out, "app")).length;
+  console.log(`PriceProof v2.3.1 -> ${out}`);
+  console.log(`dossier.json: ${dossier.length} bytes; app entries: ${appBytes}`);
 }
-console.log("PriceProof: " + countFiles(join(outDir, "app")) + " files in app/");
+
+main();

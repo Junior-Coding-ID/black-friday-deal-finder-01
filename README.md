@@ -1,66 +1,78 @@
-[![Reward](https://make.fun/badge/black-friday-deal-finder-01/junior-coding-id/black-friday-deal-finder-01/reward.svg)](https://make.fun/c/black-friday-deal-finder-01)
-[![Bounty](https://make.fun/badge/black-friday-deal-finder-01.svg)](https://make.fun/c/black-friday-deal-finder-01)
-[![Rank](https://make.fun/badge/black-friday-deal-finder-01/junior-coding-id/black-friday-deal-finder-01/rank.svg)](https://make.fun/c/black-friday-deal-finder-01)
+[![Black Friday Deal Finder](https://make.fun/badge/black-friday-deal-finder-01.svg)](https://make.fun/bounty/black-friday-deal-finder-01)
+[![Rank](https://make.fun/badge/black-friday-deal-finder-01/Junior-Coding-ID/black-friday-deal-finder-01/rank.svg)](https://make.fun/bounty/black-friday-deal-finder-01)
+[![Reward](https://make.fun/badge/black-friday-deal-finder-01/Junior-Coding-ID/black-friday-deal-finder-01/reward.svg)](https://make.fun/bounty/black-friday-deal-finder-01)
 
-# PriceProof — Black Friday deals, checked
+# PriceProof — Evidence First (v2.3.1)
 
-PriceProof is a static deal finder for real Black Friday deals. Every deal on
-the page shows the store, a link straight to the store, the sale price, the
-honest usual price, the discount, the date it was checked, and the evidence
-for why it counts as a deal. Nothing on the page is fetched from the network.
+A zero-dependency, static Black Friday deal finder for the
+[black-friday-deal-finder-01](https://make.fun/bounty/black-friday-deal-finder-01)
+bounty. Real prices. Clear evidence. Better deals.
 
-## What is on the page
+## What it is
 
-- **22 verified deals** in 6 categories (TVs, Headphones & Audio, Laptops &
-  Computing, Kitchen & Home, Smart Home, Gaming) from 5 stores (Amazon, Best
-  Buy, Walmart, Dell, Google Store). 0 unverified.
-- **5 verdicts** with a short evidence basis under each one: NEW LOW (6),
-  GREAT DEAL (9), GOOD DEAL (6), ROUTINE SALE (1), INFLATED-WEAK (0 — the
-  weak ones were left out instead of being dressed up as deals).
-- **3 cross-store comparisons** of the same product at two or three stores,
-  so a shopper can see whether a deal is store-only.
-- **Search, category, store, verdict and sort filters**, all client-side.
-- One honest non-deal: the Nintendo Switch 2 bundle is listed as ROUTINE
-  SALE, with the note that its $529.98 "usual" price is the cost of the
-  console and the game bought separately — the bundle itself has no price cut.
+18 live-verified Black Friday deals across 7 retailers (Walmart, Best Buy,
+Dell, Newegg, Google Store, B&H, Target excluded — see below), in 6
+categories. Every deal carries its exact retailer product link, a typed
+reference price (Was / Comp. Value / Reg. / Mfr. ref. / Estimated Value /
+Retailer ref.), a discount computed in code from the two prices, a verdict
+(STRONG MARKDOWN ≥40%, PRICE CUT 15–39%, MODEST CUT 1–14%), a short
+evidence note, and the exact time it was checked live in the browser
+(28 Nov 2026, 16:22–16:31 WIB).
 
-All prices were checked 24–27 Nov 2026 against the store's own page or a
-named deal source; the dataset was locked on 27 Nov 2026. Prices change fast
-in Black Friday week — check at checkout.
+Cross-store comparisons are computed dynamically from the active sale
+prices — never hardcoded:
 
-## Run it locally
+- **C03 (exact match):** Google Home Speaker with Gemini — Google Store
+  $79.99 vs Best Buy $79.99, an exact $0.00 tie.
+- **C02 (variant, different color options):** Apple 11" iPad (A16) 128GB —
+  Walmart Silver $379.00 is $20.00 less than Best Buy Blue $399.00.
 
-Serve the `app/` directory with any static server, for example:
+## How the dataset was verified
+
+Every price was confirmed live on the retailer's own product page during a
+browser gate run on 28 Nov 2026, 16:22–16:31 WIB (Add to Cart visible,
+sold by the named retailer). Two Walmart deals were dropped in that gate
+for being out of stock (Ninja SLUSHi, VIZIO soundbar) and the Target iPad
+was excluded because Target's bot check blocked the live price/stock
+verification — an unverified deal is never shipped.
+
+## Run it
 
 ```sh
-cd app
-python3 -m http.server 8080
+node serve.ts            # http://127.0.0.1:8901/
 ```
 
-Then open http://localhost:8080. No build step, no dependencies.
+## Build the submission
 
-## Screenshots
+```sh
+MAKEFUN_OUTPUT_DIR=out node main.ts
+```
 
-The three screenshots in `screenshots/` are real renders of this site in a
-headless browser (see `shots.json` for the viewports):
+`main.ts` (Node stdlib only) copies `app/` and `screenshots/` into the
+output directory and writes a deterministic `dossier.json` via the
+unchanged kit file `vendor/makefun-frontend.ts`. Two runs produce
+byte-identical output.
 
-1. `1-priceproof-desktop.jpg` — 1280×800, header, filter bar and the first
-   Hybrid Editorial Deal-Rows (two-column layout).
-2. `2-priceproof-stacked.jpg` — 1024×640, the same page with deal rows
-   stacked vertically, full width.
-3. `3-priceproof-phone.jpg` — 390×720, single-column deal cards.
+## Layout
 
-## Files
+```
+black-friday-deal-finder-01/
+├── LICENSE
+├── README.md
+├── main.ts            # Node stdlib only: copy app/ + screenshots/, build dossier.json
+├── serve.ts           # local static server for testing & capture
+├── shots.json         # viewport + hash-state manifest for the 3 screenshots
+├── vendor/
+│   └── makefun-frontend.ts   # kit copy, unchanged
+├── screenshots/       # 3 real Chrome renders (DPR 1, each <= 256 KiB)
+└── app/
+    ├── index.html
+    ├── style.css      # system fonts only
+    ├── data.js        # frozen verified dataset (18 deals)
+    ├── filters.js     # pricing math, filtering, sorting, hash presets
+    ├── compare.js     # dynamic cross-store comparison engine
+    ├── views.js       # HTML renderers
+    └── main.js        # boot + state + hash presets
+```
 
-- `app/index.html` — page structure
-- `app/style.css` — editorial styles (system fonts only)
-- `app/data.js` — the 22 verified deals, the 3 comparisons, the verdict scale
-- `app/views.js` — render functions (deal rows, comparison cards, legend)
-- `app/main.js` — boot, search, filters and sorting
-- `main.ts` — copies `app/` and `screenshots/` to the output directory and
-  writes `dossier.json`
-- `vendor/makefun-frontend.ts` — the kit's dossier builder, unchanged
-
-## License
-
-MIT — see `LICENSE`.
+No external requests, no CDN, no web fonts, no frameworks, no build step.
