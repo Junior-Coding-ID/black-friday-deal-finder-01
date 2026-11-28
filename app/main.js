@@ -1,142 +1,99 @@
-// PriceProof main — boot, filter state, search, sort. All filtering happens
-// in the browser; there is no network call anywhere on this page.
+// main.js — boot, state, event wiring, hash-filter presets.
 
-(function () {
-  var VERDICT_RANK = {
-    "NEW LOW": 0,
-    "GREAT DEAL": 1,
-    "GOOD DEAL": 2,
-    "ROUTINE SALE": 3,
-    "INFLATED-WEAK": 4
-  };
+import { DEALS, META, COMPARISON_DEFS } from "./data.js";
+import {
+  DEFAULT_FILTERS,
+  activeCategories,
+  activeRetailers,
+  filterDeals,
+  filtersToHash,
+  parseHashFilters,
+  sortDeals,
+} from "./filters.js";
+import { buildComparisons } from "./compare.js";
+import { categoryChips, comparisonCard, dealRow, storeOptions } from "./views.js";
 
-  var state = {
-    query: "",
-    cat: "All",
-    store: "All",
-    verdict: "All",
-    sort: "best"
-  };
+const $ = (id) => document.getElementById(id);
+const activeDeals = DEALS;
+const comparisons = buildComparisons(COMPARISON_DEFS, activeDeals);
+const categories = activeCategories(activeDeals);
+const retailers = activeRetailers(activeDeals);
 
-  var listEl = document.getElementById("deal-list");
-  var countEl = document.getElementById("result-count");
-  var searchEl = document.getElementById("search");
-  var storeEl = document.getElementById("store-filter");
-  var verdictEl = document.getElementById("verdict-filter");
-  var sortEl = document.getElementById("sort");
-  var chipsEl = document.getElementById("cat-chips");
+let filters = parseHashFilters(location.hash);
 
-  function matches(d) {
-    if (state.cat !== "All" && d.cat !== state.cat) return false;
-    if (state.store !== "All" && d.store !== state.store) return false;
-    if (state.verdict !== "All" && d.verdict !== state.verdict) return false;
-    if (state.query) {
-      var hay = (d.name + " " + d.store + " " + d.cat + " " + d.evidence).toLowerCase();
-      if (hay.indexOf(state.query) === -1) return false;
-    }
-    return true;
-  }
+function renderHeader() {
+  $("counter").textContent =
+    `${activeDeals.length} verified deals · ${retailers.length} stores · ${categories.length} categories`;
+  $("meta-line").textContent =
+    `All prices checked live 28 Nov 2026 (WIB); discounts computed from the two prices shown.`;
+}
 
-  function sortDeals(list) {
-    var copy = list.slice();
-    if (state.sort === "discount") {
-      copy.sort(function (a, b) { return discountPct(b) - discountPct(a); });
-    } else if (state.sort === "low") {
-      copy.sort(function (a, b) { return a.sale - b.sale; });
-    } else if (state.sort === "high") {
-      copy.sort(function (a, b) { return b.sale - a.sale; });
-    } else {
-      // best: verdict first, then biggest discount
-      copy.sort(function (a, b) {
-        var r = VERDICT_RANK[a.verdict] - VERDICT_RANK[b.verdict];
-        return r !== 0 ? r : discountPct(b) - discountPct(a);
-      });
-    }
-    return copy;
-  }
+function renderComparisons() {
+  $("comparisons").innerHTML = comparisons.map(comparisonCard).join("");
+}
 
-  function render() {
-    var filtered = sortDeals(DEALS.filter(matches));
-    if (filtered.length === 0) {
-      listEl.innerHTML =
-        '<p class="empty">No verified deals match those filters. ' +
-        "Try clearing the search or choosing \u201cAll\u201d above.</p>";
-    } else {
-      listEl.innerHTML = filtered
-        .map(function (d, i) { return dealHTML(d, i + 1); })
-        .join("");
-    }
-    countEl.textContent =
-      "Showing " + filtered.length + " of " + DEALS.length + " verified deals";
-  }
+function renderFilters() {
+  $("chips").innerHTML = categoryChips(categories, filters.category);
+  $("store").innerHTML = storeOptions(retailers, filters.store);
+  $("q").value = filters.q;
+  $("minDiscount").value = String(filters.minDiscount);
+  $("verdict").value = filters.verdict;
+  $("maxBudget").value = filters.maxBudget;
+  $("sort").value = filters.sort;
+}
 
-  function buildChips() {
-    var cats = ["All"].concat(CATEGORIES);
-    chipsEl.innerHTML = cats
-      .map(function (c) {
-        var pressed = c === state.cat ? "true" : "false";
-        return (
-          '<button type="button" class="chip" data-cat="' + esc(c) + '" aria-pressed="' + pressed + '">' +
-          esc(c) +
-          "</button>"
-        );
-      })
-      .join("");
-  }
+function renderDeals() {
+  const filtered = sortDeals(filterDeals(activeDeals, filters), filters.sort);
+  $("result-count").textContent =
+    `Showing ${filtered.length} of ${activeDeals.length} verified deals`;
+  $("deals").innerHTML = filtered.length
+    ? filtered.map(dealRow).join("")
+    : `<p class="empty">No deals match these filters. Try Reset filters.</p>`;
+}
 
-  function buildSelects() {
-    storeEl.innerHTML =
-      '<option value="All">All stores</option>' +
-      STORES.map(function (s) {
-        return '<option value="' + esc(s) + '">' + esc(s) + "</option>";
-      }).join("");
-    verdictEl.innerHTML =
-      '<option value="All">All verdicts</option>' +
-      VERDICTS.map(function (v) {
-        return '<option value="' + esc(v.key) + '">' + esc(v.key) + "</option>";
-      }).join("");
-  }
+function renderAll() {
+  renderHeader();
+  renderComparisons();
+  renderFilters();
+  renderDeals();
+}
 
-  function renderStatic() {
-    document.getElementById("compare-list").innerHTML =
-      COMPARISONS.map(compareHTML).join("");
-    document.getElementById("verdict-legend").innerHTML = legendHTML();
-    document.getElementById("checked-line").textContent =
-      "All prices checked " + PRICE_PROOF_META.checkedWindow +
-      " \u00b7 Dataset locked " + PRICE_PROOF_META.lockedDate +
-      " \u00b7 " + DEALS.length + " verified deals \u00b7 0 unverified";
-  }
+function syncHash() {
+  const next = filtersToHash(filters);
+  if (location.hash !== next) history.replaceState(null, "", next);
+}
 
-  chipsEl.addEventListener("click", function (e) {
-    var btn = e.target.closest("button.chip");
-    if (!btn) return;
-    state.cat = btn.getAttribute("data-cat");
-    buildChips();
-    render();
+function applyFilters(patch, { pushHash = true } = {}) {
+  filters = { ...filters, ...patch };
+  if (pushHash) syncHash();
+  renderFilters();
+  renderDeals();
+}
+
+function resetFilters() {
+  filters = { ...DEFAULT_FILTERS };
+  syncHash();
+  renderAll();
+}
+
+function bind() {
+  $("q").addEventListener("input", (e) => applyFilters({ q: e.target.value }));
+  $("chips").addEventListener("click", (e) => {
+    const btn = e.target.closest("[data-category]");
+    if (btn) applyFilters({ category: btn.dataset.category });
   });
-
-  searchEl.addEventListener("input", function () {
-    state.query = searchEl.value.trim().toLowerCase();
-    render();
+  $("store").addEventListener("change", (e) => applyFilters({ store: e.target.value }));
+  $("minDiscount").addEventListener("change", (e) => applyFilters({ minDiscount: Number(e.target.value) }));
+  $("verdict").addEventListener("change", (e) => applyFilters({ verdict: e.target.value }));
+  $("maxBudget").addEventListener("input", (e) => applyFilters({ maxBudget: e.target.value }));
+  $("sort").addEventListener("change", (e) => applyFilters({ sort: e.target.value }));
+  $("reset").addEventListener("click", resetFilters);
+  window.addEventListener("hashchange", () => {
+    filters = parseHashFilters(location.hash);
+    renderAll();
   });
+}
 
-  storeEl.addEventListener("change", function () {
-    state.store = storeEl.value;
-    render();
-  });
-
-  verdictEl.addEventListener("change", function () {
-    state.verdict = verdictEl.value;
-    render();
-  });
-
-  sortEl.addEventListener("change", function () {
-    state.sort = sortEl.value;
-    render();
-  });
-
-  buildChips();
-  buildSelects();
-  renderStatic();
-  render();
-})();
+renderAll();
+bind();
+window.__shotReady = true;
